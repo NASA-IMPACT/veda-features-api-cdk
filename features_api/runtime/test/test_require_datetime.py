@@ -1,10 +1,10 @@
 """Collections listed in settings need a `datetime` on tile and item-list requests."""
 
+import os
 from datetime import datetime
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-from src import app as app_module
 from starlette.testclient import TestClient
 from tipg.collections import Catalog, PgCollection
 
@@ -16,6 +16,10 @@ DATETIME = "?datetime=2024-01-01T00:00:00Z/2024-01-01T01:00:00Z"
 @pytest.fixture
 def client(monkeypatch):
     """App with two collections, one of them listed, and a mocked database."""
+    # src.app builds its database settings on import; no connection is made.
+    os.environ.setdefault("POSTGRES_HOST", "localhost")
+    from src import app as app_module
+
     item_list = {"items": [], "matched": 0, "next": None, "prev": None}
     monkeypatch.setattr(PgCollection, "get_tile", AsyncMock(return_value=b""))
     monkeypatch.setattr(PgCollection, "features", AsyncMock(return_value=item_list))
