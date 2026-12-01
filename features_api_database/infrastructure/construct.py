@@ -257,6 +257,8 @@ class FeaturesRdsConstruct(Construct):
                 role=proxy_role,
                 require_tls=False,
                 debug_logging=False,
+                max_connections_percent=features_db_settings.proxy_max_connections_percent,
+                max_idle_connections_percent=features_db_settings.proxy_max_idle_connections_percent,
             )
 
             ## allow connections to the proxy from the same security group as DB
