@@ -50,7 +50,10 @@ class FeaturesDBSettings(BaseSettings):
     )
     max_connections: str | None = Field(
         "475",
-        description="Maximum number of connections allowed. Reboot required to apply change.",
+        description=(
+            "Maximum number of connections allowed. "
+            "Reboot required to apply change."
+        ),
         pattern=r"^[1-9]\d*$",
     )
     temp_buffers: str | None = Field(

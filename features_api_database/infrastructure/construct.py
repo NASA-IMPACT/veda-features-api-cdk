@@ -144,7 +144,8 @@ class FeaturesRdsConstruct(Construct):
         )
 
         # Custom parameter group
-        # Static parameter changes, like max_connections, require a reboot in addition to deployment
+        # Static parameter changes, like max_connections, 
+        # require a reboot in addition to deployment
         parameter_group = aws_rds.ParameterGroup(
             self,
             "parameter-group",
