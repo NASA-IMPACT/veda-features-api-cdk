@@ -17,16 +17,14 @@ from tipg.middleware import CacheControlMiddleware, CatalogUpdateMiddleware
 from tipg.settings import DatabaseSettings
 
 settings = APISettings()
-postgres_settings = settings.load_postgres_settings()
 db_settings = DatabaseSettings(datetime_extent=False, spatial_extent=False)
 
 
 async def startup(app: FastAPI):
     """Run startup tasks - connect to DB and register collection catalog."""
-    await connect_to_db(app, postgres_settings)
+    await connect_to_db(app)
     await load_catalog(
         app,
-        postgres_settings=postgres_settings,
         db_settings=db_settings,
     )
 
@@ -67,7 +65,6 @@ app.add_middleware(
     CatalogUpdateMiddleware,
     func=load_catalog,
     ttl=settings.catalog_ttl,
-    postgres_settings=postgres_settings,
     db_settings=db_settings,
 )
 app.add_middleware(ObservabilityMiddleware)
@@ -92,7 +89,6 @@ async def refresh(request: Request):
     """Rebuild the catalog from the database and save it."""
     await save_catalog(
         request.app,
-        postgres_settings=postgres_settings,
         db_settings=db_settings,
     )
     return {"collections": len(request.app.state.collection_catalog["collections"])}

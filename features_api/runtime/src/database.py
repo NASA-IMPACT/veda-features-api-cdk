@@ -10,8 +10,10 @@ from contextlib import asynccontextmanager
 import asyncpg
 import orjson
 from fastapi import FastAPI
+from src.config import FeaturesAPISettings
 from tipg.database import connection_factory
-from tipg.settings import PostgresSettings
+
+postgres_settings = FeaturesAPISettings().load_postgres_settings()
 
 
 async def init(conn: asyncpg.Connection):
@@ -26,23 +28,23 @@ async def reset(conn: asyncpg.Connection):
     """Send nothing on release: the pool's connections hold no session state."""
 
 
-async def connect_to_db(app: FastAPI, settings: PostgresSettings):
+async def connect_to_db(app: FastAPI):
     """Create the connection pool, without tipg's per-connection setup."""
     app.state.pool = await asyncpg.create_pool(
-        str(settings.database_url),
-        min_size=settings.db_min_conn_size,
-        max_size=settings.db_max_conn_size,
-        max_queries=settings.db_max_queries,
-        max_inactive_connection_lifetime=settings.db_max_inactive_conn_lifetime,
+        str(postgres_settings.database_url),
+        min_size=postgres_settings.db_min_conn_size,
+        max_size=postgres_settings.db_max_conn_size,
+        max_queries=postgres_settings.db_max_queries,
+        max_inactive_connection_lifetime=postgres_settings.db_max_inactive_conn_lifetime,
         init=init,
         reset=reset,
     )
 
 
 @asynccontextmanager
-async def tipg_connection(settings: PostgresSettings):
+async def tipg_connection():
     """Open a connection of its own with tipg's setup, to build the catalog on."""
-    conn = await asyncpg.connect(str(settings.database_url))
+    conn = await asyncpg.connect(str(postgres_settings.database_url))
     try:
         await connection_factory(schemas=["public"], tipg_schema="pg_temp")(conn)
         yield conn
