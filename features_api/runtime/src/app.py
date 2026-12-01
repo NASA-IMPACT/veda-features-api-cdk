@@ -2,7 +2,7 @@
 
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from src.config import FeaturesAPISettings as APISettings
 from src.monitoring import ObservabilityMiddleware
 from starlette.middleware.cors import CORSMiddleware
@@ -10,6 +10,7 @@ from starlette_cramjam.middleware import CompressionMiddleware
 from tipg import __version__ as tipg_version
 from tipg.collections import register_collection_catalog
 from tipg.database import close_db_connection, connect_to_db
+from tipg.dependencies import datetime_query
 from tipg.errors import DEFAULT_STATUS_CODES, add_exception_handlers
 from tipg.factory import Endpoints
 from tipg.middleware import CacheControlMiddleware, CatalogUpdateMiddleware
@@ -55,6 +56,25 @@ ogc_api = Endpoints(
     with_tiles_viewer=settings.add_tiles_viewer,
 )
 app.include_router(ogc_api.router)
+
+
+def require_datetime(request: Request) -> list[str] | None:
+    """tipg's datetime filter, made mandatory for the collections in settings."""
+    datetime_filter = datetime_query(request.query_params.get("datetime"))
+    collection_id = request.path_params["collectionId"]
+    if (
+        not datetime_filter
+        and collection_id in settings.datetime_required_collections.split(",")
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail=f"A `datetime` filter is required for collection '{collection_id}'.",
+        )
+    return datetime_filter
+
+
+# Only the tile and item-list routes depend on `datetime_query`.
+app.dependency_overrides[datetime_query] = require_datetime
 
 app.add_middleware(
     CORSMiddleware,

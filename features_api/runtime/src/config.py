@@ -47,6 +47,10 @@ class FeaturesAPISettings(BaseSettings):
 
     catalog_ttl: int = 300  # seconds
 
+    # comma-separated ids of collections whose tile and item-list requests
+    # must carry a `datetime` filter
+    datetime_required_collections: str = ""
+
     postgis_secret_arn: str | None = None
 
     def load_postgres_settings(self):
