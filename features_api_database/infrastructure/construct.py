@@ -129,7 +129,7 @@ class FeaturesRdsConstruct(Construct):
 
         stack_name = Stack.of(self).stack_name
 
-        # Custom parameter group
+        # RDS Engine
         engine = aws_rds.DatabaseInstanceEngine.postgres(
             version=aws_rds.PostgresEngineVersion.of(
                 features_db_settings.rds_engine_full_version,
@@ -143,14 +143,14 @@ class FeaturesRdsConstruct(Construct):
             aws_ec2.InstanceSize[features_db_settings.rds_instance_size],
         )
 
-        # version=aws_rds.PostgresEngineVersion.postgres_major_version(
-        #   features_db_settings.rds_engine_version
-        # )
+        # Custom parameter group
+        # Static parameter changes, like max_connections, require a reboot in addition to deployment
         parameter_group = aws_rds.ParameterGroup(
             self,
             "parameter-group",
             engine=engine,
             parameters={
+                "max_connections": features_db_settings.max_connections,
                 "max_locks_per_transaction": (
                     features_db_settings.max_locks_per_transaction
                 ),
