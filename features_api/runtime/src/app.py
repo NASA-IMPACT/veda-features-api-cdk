@@ -61,7 +61,7 @@ app.include_router(ogc_api.router)
 def require_datetime(request: Request) -> list[str] | None:
     """tipg's datetime filter, made mandatory for the collections in settings."""
     datetime_filter = datetime_query(request.query_params.get("datetime"))
-    collection_id = request.path_params["collectionId"]
+    collection_id = request.path_params.get("collectionId")
     if (
         not datetime_filter
         and collection_id in settings.datetime_required_collections.split(",")
@@ -73,7 +73,8 @@ def require_datetime(request: Request) -> list[str] | None:
     return datetime_filter
 
 
-# Only the tile and item-list routes depend on `datetime_query`.
+# tipg reads `datetime` through this dependency on the tile, item-list and
+# collection-list routes; the last has no collection id, so it passes through.
 app.dependency_overrides[datetime_query] = require_datetime
 
 app.add_middleware(

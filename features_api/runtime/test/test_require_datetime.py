@@ -48,3 +48,7 @@ def test_other_requests_are_unchanged(client, path):
     assert client.get(path.format("listed") + DATETIME).status_code == 200
     assert client.get(path.format("unlisted")).status_code == 200
     assert client.get(path.format("unlisted") + DATETIME).status_code == 200
+
+
+def test_collection_list_is_unchanged(client):
+    assert client.get("/collections").status_code == 200
