@@ -5,11 +5,12 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from src.catalog import load_catalog, save_catalog
 from src.config import FeaturesAPISettings as APISettings
+from src.database import connect_to_db
 from src.monitoring import ObservabilityMiddleware
 from starlette.middleware.cors import CORSMiddleware
 from starlette_cramjam.middleware import CompressionMiddleware
 from tipg import __version__ as tipg_version
-from tipg.database import close_db_connection, connect_to_db
+from tipg.database import close_db_connection
 from tipg.errors import DEFAULT_STATUS_CODES, add_exception_handlers
 from tipg.factory import Endpoints
 from tipg.middleware import CacheControlMiddleware, CatalogUpdateMiddleware
@@ -22,13 +23,10 @@ db_settings = DatabaseSettings(datetime_extent=False, spatial_extent=False)
 
 async def startup(app: FastAPI):
     """Run startup tasks - connect to DB and register collection catalog."""
-    await connect_to_db(
-        app,
-        schemas=["public"],
-        settings=postgres_settings,
-    )
+    await connect_to_db(app, postgres_settings)
     await load_catalog(
         app,
+        postgres_settings=postgres_settings,
         db_settings=db_settings,
     )
 
@@ -69,6 +67,7 @@ app.add_middleware(
     CatalogUpdateMiddleware,
     func=load_catalog,
     ttl=settings.catalog_ttl,
+    postgres_settings=postgres_settings,
     db_settings=db_settings,
 )
 app.add_middleware(ObservabilityMiddleware)
@@ -93,6 +92,7 @@ async def refresh(request: Request):
     """Rebuild the catalog from the database and save it."""
     await save_catalog(
         request.app,
+        postgres_settings=postgres_settings,
         db_settings=db_settings,
     )
     return {"collections": len(request.app.state.collection_catalog["collections"])}

@@ -14,6 +14,7 @@ dependencies = [
   "pydantic>=2.4,<3.0",
   "pydantic-settings~=2.0",
   "tipg==1.6.1",
+  "asyncpg>=0.30",  # the pool's `reset` parameter
   # these are transitive dependencies, floored for security fixes
   "urllib3>=2.8.0",
   "certifi>=2026.10.23",

@@ -41,3 +41,15 @@ def test_refresh_saves_catalog_for_next_start(start_api):
     with start_api() as api:
         assert api.get(f"/collections/{TABLES[1]}").status_code == 200
         assert api.get(f"/collections/{TABLES[2]}").status_code == 404
+
+
+def test_requests_use_connections_without_tipg_setup(start_api):
+    """The catalog is built on its own connection, so the pool's stay unpinned."""
+    with start_api() as api:
+        assert api.get(f"/collections/{TABLES[0]}/items").status_code == 200
+        tile = f"/collections/{TABLES[0]}/tiles/WebMercatorQuad/0/0/0"
+        assert api.get(tile).status_code == 200
+        tipg_function = api.portal.call(
+            api.app.state.pool.fetchval, "SELECT to_regproc('pg_temp.tipg_catalog')"
+        )
+        assert tipg_function is None
