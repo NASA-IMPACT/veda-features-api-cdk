@@ -3,12 +3,12 @@
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
+from src.catalog import load_catalog, save_catalog
 from src.config import FeaturesAPISettings as APISettings
 from src.monitoring import ObservabilityMiddleware
 from starlette.middleware.cors import CORSMiddleware
 from starlette_cramjam.middleware import CompressionMiddleware
 from tipg import __version__ as tipg_version
-from tipg.collections import register_collection_catalog
 from tipg.database import close_db_connection, connect_to_db
 from tipg.errors import DEFAULT_STATUS_CODES, add_exception_handlers
 from tipg.factory import Endpoints
@@ -27,7 +27,7 @@ async def startup(app: FastAPI):
         schemas=["public"],
         settings=postgres_settings,
     )
-    await register_collection_catalog(
+    await load_catalog(
         app,
         db_settings=db_settings,
     )
@@ -67,7 +67,7 @@ app.add_middleware(CacheControlMiddleware, cachecontrol=settings.cachecontrol)
 app.add_middleware(CompressionMiddleware)
 app.add_middleware(
     CatalogUpdateMiddleware,
-    func=register_collection_catalog,
+    func=load_catalog,
     ttl=settings.catalog_ttl,
     db_settings=db_settings,
 )
@@ -90,9 +90,9 @@ def ping():
 
 @app.get("/refresh")
 async def refresh(request: Request):
-    """Refresh catalog."""
-    await register_collection_catalog(
+    """Rebuild the catalog from the database and save it."""
+    await save_catalog(
         request.app,
         db_settings=db_settings,
     )
-    return request.app.state.collection_catalog
+    return {"collections": len(request.app.state.collection_catalog["collections"])}

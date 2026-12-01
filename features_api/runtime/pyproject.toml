@@ -33,6 +33,7 @@ test = [
     "pytest-cov",
     "requests",
     "brotlipy",
+    "httpx",
 ]
 
 [tool.setuptools.packages.find]
