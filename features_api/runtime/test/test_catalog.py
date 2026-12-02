@@ -34,7 +34,9 @@ def test_refresh_saves_catalog_for_next_start(start_api):
     with start_api() as api:
         create_table(TABLES[1])
         assert api.get(f"/collections/{TABLES[1]}").status_code == 404
-        assert api.get("/refresh").json()["collections"] >= 2
+        refreshed = api.get("/refresh")
+        assert refreshed.json()["collections"] >= 2
+        assert refreshed.headers["Cache-Control"] == "no-store"
 
     # A table added after /refresh shows a new start does not inspect tables.
     create_table(TABLES[2])
