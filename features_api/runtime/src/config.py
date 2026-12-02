@@ -46,6 +46,8 @@ class FeaturesAPISettings(BaseSettings):
     stage: str = ""
 
     catalog_ttl: int = 300  # seconds
+    # Load the catalog from the copy /refresh stores, not by inspecting tables
+    stored_catalog: bool = False
 
     postgis_secret_arn: str | None = None
 

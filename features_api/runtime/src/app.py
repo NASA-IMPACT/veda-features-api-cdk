@@ -3,12 +3,13 @@
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, Response
-from src.catalog import load_catalog, save_catalog
+from src import catalog
 from src.config import FeaturesAPISettings as APISettings
 from src.monitoring import ObservabilityMiddleware
 from starlette.middleware.cors import CORSMiddleware
 from starlette_cramjam.middleware import CompressionMiddleware
 from tipg import __version__ as tipg_version
+from tipg.collections import register_collection_catalog
 from tipg.database import close_db_connection, connect_to_db
 from tipg.errors import DEFAULT_STATUS_CODES, add_exception_handlers
 from tipg.factory import Endpoints
@@ -18,6 +19,13 @@ from tipg.settings import DatabaseSettings
 settings = APISettings()
 postgres_settings = settings.load_postgres_settings()
 db_settings = DatabaseSettings(datetime_extent=False, spatial_extent=False)
+
+# The stored catalog is opt-in. Without it the catalog is built from the database.
+load_catalog, save_catalog = (
+    (catalog.load_catalog, catalog.save_catalog)
+    if settings.stored_catalog
+    else (register_collection_catalog, register_collection_catalog)
+)
 
 
 async def startup(app: FastAPI):
