@@ -2,7 +2,7 @@
 
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
 from src.catalog import load_catalog, save_catalog
 from src.config import FeaturesAPISettings as APISettings
 from src.database import connect_to_db
@@ -85,8 +85,10 @@ def ping():
 
 
 @app.get("/refresh")
-async def refresh(request: Request):
+async def refresh(request: Request, response: Response):
     """Rebuild the catalog from the database and save it."""
+    # A cached answer would mean nothing was rebuilt.
+    response.headers["Cache-Control"] = "no-store"
     await save_catalog(
         request.app,
         db_settings=db_settings,
