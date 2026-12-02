@@ -1,7 +1,10 @@
 """Tests for the saved copy of the collection catalog."""
 
+import gzip
+
 import pytest
 from conftest import run_sql
+from src.catalog import load_catalog
 
 TABLES = [f"public.saved_catalog_test_{name}" for name in "abc"]
 DROP_SQL = f"""
@@ -55,3 +58,17 @@ def test_requests_use_connections_without_tipg_setup(start_api):
             api.app.state.pool.fetchval, "SELECT to_regproc('pg_temp.tipg_catalog')"
         )
         assert tipg_function is None
+
+
+def test_reloads_only_when_saved_copy_changes(start_api):
+    """A running API keeps its parsed catalog until the saved copy changes."""
+    with start_api() as api:
+        api.get("/refresh")
+        held = api.app.state.collection_catalog
+        api.portal.call(load_catalog, api.app)
+        assert api.app.state.collection_catalog is held
+
+        empty = gzip.compress(b"{}").hex()
+        run_sql(f"UPDATE features_api.catalog SET collections = '\\x{empty}'")
+        api.portal.call(load_catalog, api.app)
+        assert api.get(f"/collections/{TABLES[0]}").status_code == 404
