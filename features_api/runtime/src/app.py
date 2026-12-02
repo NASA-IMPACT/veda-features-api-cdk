@@ -97,4 +97,4 @@ async def refresh(request: Request, response: Response):
         request.app,
         db_settings=db_settings,
     )
-    return {"collections": len(request.app.state.collection_catalog["collections"])}
+    return request.app.state.collection_catalog
