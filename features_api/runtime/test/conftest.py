@@ -39,4 +39,8 @@ def start_api():
     """Return a context manager that starts the API, as a new Lambda would."""
     from src.app import app
 
-    return lambda: TestClient(app)
+    def start():
+        app.state.catalog_stamp = None  # a new Lambda has loaded nothing yet
+        return TestClient(app)
+
+    return start

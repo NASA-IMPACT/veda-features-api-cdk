@@ -23,9 +23,12 @@ CREATE TABLE IF NOT EXISTS features_api.catalog (
 """
 SAVE_SQL = """
 INSERT INTO features_api.catalog (collections) VALUES ($1)
-ON CONFLICT (id) DO UPDATE SET collections = EXCLUDED.collections;
+ON CONFLICT (id) DO UPDATE SET collections = EXCLUDED.collections
+RETURNING md5(collections);
 """
-LOAD_SQL = "SELECT collections FROM features_api.catalog;"
+LOAD_SQL = "SELECT md5(collections), collections FROM features_api.catalog;"
+# The md5 tells a running API whether the saved copy has changed since it loaded it.
+STAMP_SQL = "SELECT md5(collections) FROM features_api.catalog;"
 
 collections_adapter = TypeAdapter(dict[str, PgCollection])
 
@@ -33,10 +36,15 @@ collections_adapter = TypeAdapter(dict[str, PgCollection])
 async def load_catalog(app: FastAPI, db_settings: DatabaseSettings | None = None):
     """Register the saved catalog, or build it from the database if there is none."""
     try:
+        stamp = getattr(app.state, "catalog_stamp", None)
         async with app.state.pool.acquire() as conn:
-            saved = await conn.fetchval(LOAD_SQL)
-        if saved is None:
+            if stamp and stamp == await conn.fetchval(STAMP_SQL):
+                app.state.collection_catalog["last_updated"] = datetime.datetime.now()
+                return
+            row = await conn.fetchrow(LOAD_SQL)
+        if row is None:
             raise LookupError("features_api.catalog is empty")
+        app.state.catalog_stamp, saved = row
         app.state.collection_catalog = Catalog(
             collections=collections_adapter.validate_json(gzip.decompress(saved)),
             last_updated=datetime.datetime.now(),
@@ -53,4 +61,4 @@ async def save_catalog(app: FastAPI, db_settings: DatabaseSettings | None = None
     saved = gzip.compress(collections_adapter.dump_json(collections, by_alias=True))
     async with app.state.pool.acquire() as conn:
         await conn.execute(CREATE_SQL)
-        await conn.execute(SAVE_SQL, saved)
+        app.state.catalog_stamp = await conn.fetchval(SAVE_SQL, saved)
