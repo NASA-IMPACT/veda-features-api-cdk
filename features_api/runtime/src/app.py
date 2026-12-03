@@ -3,7 +3,7 @@
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, Response
-from src.catalog import load_catalog, save_catalog
+from src import catalog
 from src.config import FeaturesAPISettings as APISettings
 from src.database import connect_to_db
 from src.monitoring import ObservabilityMiddleware
@@ -18,6 +18,13 @@ from tipg.settings import DatabaseSettings
 
 settings = APISettings()
 db_settings = DatabaseSettings(datetime_extent=False, spatial_extent=False)
+
+# The stored catalog is opt-in. Without it the catalog is built from the database.
+load_catalog, save_catalog = (
+    (catalog.load_catalog, catalog.save_catalog)
+    if settings.stored_catalog
+    else (catalog.build_catalog, catalog.build_catalog)
+)
 
 
 async def startup(app: FastAPI):
