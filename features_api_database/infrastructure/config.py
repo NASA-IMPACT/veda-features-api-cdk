@@ -82,7 +82,9 @@ class FeaturesDBSettings(BaseSettings):
             "Controls how actively the proxy closes idle database connections "
             "in the pool. High values leave more idle connections open; low "
             "values close idle client connections and return the underlying "
-            "database connections to the pool."
+            "database connections to the pool. Must not exceed "
+            "proxy_max_connections_percent. When unset, AWS uses half of "
+            "proxy_max_connections_percent. "
             "https://docs.aws.amazon.com/cdk/api/v2/python/aws_cdk.aws_rds/DatabaseProxyOptions.html"
         ),
         ge=1,
