@@ -1,10 +1,13 @@
 """Tests for the saved copy of the collection catalog."""
 
+import asyncio
 import gzip
 
+import asyncpg
 import pytest
 from conftest import run_sql
-from src.catalog import load_catalog
+from src.catalog import LOCK_SQL, load_catalog, save_catalog
+from src.database import postgres_settings
 
 TABLES = [f"public.saved_catalog_test_{name}" for name in "abc"]
 DROP_SQL = f"""
@@ -72,3 +75,19 @@ def test_reloads_only_when_saved_copy_changes(start_api):
         run_sql(f"UPDATE features_api.catalog SET collections = '\\x{empty}'")
         api.portal.call(load_catalog, api.app)
         assert api.get(f"/collections/{TABLES[0]}").status_code == 404
+
+
+def test_refresh_waits_for_one_in_progress(start_api):
+    """A second /refresh builds only after the first has saved."""
+
+    async def refresh_during_another(app):
+        other = await asyncpg.connect(str(postgres_settings.database_url))
+        async with other.transaction():
+            await other.execute(LOCK_SQL)
+            with pytest.raises(TimeoutError):
+                await asyncio.wait_for(save_catalog(app), timeout=1)
+        await other.close()
+        await save_catalog(app)
+
+    with start_api() as api:
+        api.portal.call(refresh_during_another, api.app)

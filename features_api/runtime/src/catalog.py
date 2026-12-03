@@ -30,6 +30,8 @@ RETURNING md5(collections);
 LOAD_SQL = "SELECT md5(collections), collections FROM features_api.catalog;"
 # The md5 tells a running API whether the saved copy has changed since it loaded it.
 STAMP_SQL = "SELECT md5(collections) FROM features_api.catalog;"
+# Held until the save commits, so a second /refresh builds only after the first saves.
+LOCK_SQL = "SELECT pg_advisory_xact_lock(hashtext('features_api.catalog'));"
 
 collections_adapter = TypeAdapter(dict[str, PgCollection])
 
@@ -71,9 +73,10 @@ async def load_catalog(app: FastAPI, db_settings: DatabaseSettings | None = None
 
 async def save_catalog(app: FastAPI, db_settings: DatabaseSettings | None = None):
     """Build the catalog from the database and replace the saved copy with it."""
-    await build_catalog(app, db_settings=db_settings)
-    collections = app.state.collection_catalog["collections"]
-    saved = gzip.compress(collections_adapter.dump_json(collections, by_alias=True))
-    async with app.state.pool.acquire() as conn:
+    async with app.state.pool.acquire() as conn, conn.transaction():
+        await conn.execute(LOCK_SQL)
+        await build_catalog(app, db_settings=db_settings)
+        collections = app.state.collection_catalog["collections"]
+        saved = gzip.compress(collections_adapter.dump_json(collections, by_alias=True))
         await conn.execute(CREATE_SQL)
         app.state.catalog_stamp = await conn.fetchval(SAVE_SQL, saved)
