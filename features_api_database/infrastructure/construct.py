@@ -143,22 +143,21 @@ class FeaturesRdsConstruct(Construct):
             aws_ec2.InstanceSize[features_db_settings.rds_instance_size],
         )
 
-        # Custom parameter group
-        # Static parameter changes, like max_connections,
-        # require a reboot in addition to deployment
+        # Custom parameter group. Unset values are omitted so RDS keeps its
+        # engine defaults. Static parameters, like max_connections, only take
+        # effect after the instance reboots.
+        db_parameters = {
+            "max_connections": features_db_settings.max_connections,
+            "max_locks_per_transaction": features_db_settings.max_locks_per_transaction,
+            "work_mem": features_db_settings.work_mem,
+            "temp_buffers": features_db_settings.temp_buffers,
+            "random_page_cost": features_db_settings.random_page_cost,
+        }
         parameter_group = aws_rds.ParameterGroup(
             self,
             "parameter-group",
             engine=engine,
-            parameters={
-                "max_connections": features_db_settings.max_connections,
-                "max_locks_per_transaction": (
-                    features_db_settings.max_locks_per_transaction
-                ),
-                "work_mem": features_db_settings.work_mem,
-                "temp_buffers": features_db_settings.temp_buffers,
-                "random_page_cost": features_db_settings.random_page_cost,
-            },
+            parameters={k: v for k, v in db_parameters.items() if v is not None},
         )
 
         # Configure accessibility

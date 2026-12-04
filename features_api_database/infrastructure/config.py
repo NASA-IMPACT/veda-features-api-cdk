@@ -1,7 +1,7 @@
 """Veda-backend database construct configuration."""
 
 from aws_cdk import aws_ec2, aws_rds
-from pydantic import Field, validator
+from pydantic import Field, model_validator, validator
 from pydantic_settings import BaseSettings
 
 
@@ -49,9 +49,11 @@ class FeaturesDBSettings(BaseSettings):
         pattern=r"^[1-9]\d*$",
     )
     max_connections: str | None = Field(
-        "475",
+        None,
         description=(
-            "Maximum number of connections allowed. Reboot required to apply change."
+            "Maximum number of connections allowed. When unset, RDS derives it "
+            "from instance memory (LEAST(DBInstanceClassMemory/9531392, 5000)). "
+            "Static parameter: the instance must reboot for a change to apply."
         ),
         pattern=r"^[1-9]\d*$",
     )
@@ -76,8 +78,8 @@ class FeaturesDBSettings(BaseSettings):
         ge=1,
         le=100,
     )
-    proxy_max_idle_connections_percent: int = Field(
-        50,
+    proxy_max_idle_connections_percent: int | None = Field(
+        None,
         description=(
             "Controls how actively the proxy closes idle database connections "
             "in the pool. High values leave more idle connections open; low "
@@ -153,6 +155,18 @@ class FeaturesDBSettings(BaseSettings):
         if isinstance(value, str):
             return value.upper()
         return value
+
+    @model_validator(mode="after")
+    def check_proxy_idle_within_max(self):
+        """RDS Proxy rejects an idle percent above the max connections percent."""
+        idle = self.proxy_max_idle_connections_percent
+        if idle is not None and idle > self.proxy_max_connections_percent:
+            raise ValueError(
+                f"proxy_max_idle_connections_percent ({idle}) must be <= "
+                "proxy_max_connections_percent "
+                f"({self.proxy_max_connections_percent})"
+            )
+        return self
 
     class Config:
         """model config."""
