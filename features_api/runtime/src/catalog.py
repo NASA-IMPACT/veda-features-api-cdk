@@ -9,8 +9,9 @@ import gzip
 
 from fastapi import FastAPI
 from pydantic import TypeAdapter
+from src.database import tipg_connection
 from src.monitoring import logger
-from tipg.collections import Catalog, PgCollection, register_collection_catalog
+from tipg.collections import Catalog, PgCollection, pg_get_collection_index
 from tipg.settings import DatabaseSettings
 
 # Its own schema keeps the table out of the catalog tipg builds from `public`.
@@ -29,8 +30,25 @@ RETURNING md5(collections);
 LOAD_SQL = "SELECT md5(collections), collections FROM features_api.catalog;"
 # The md5 tells a running API whether the saved copy has changed since it loaded it.
 STAMP_SQL = "SELECT md5(collections) FROM features_api.catalog;"
+# Held until the save commits, so a second /refresh builds only after the first saves.
+LOCK_SQL = "SELECT pg_advisory_xact_lock(hashtext('features_api.catalog'));"
 
 collections_adapter = TypeAdapter(dict[str, PgCollection])
+
+
+async def build_catalog(app: FastAPI, db_settings: DatabaseSettings | None = None):
+    """Register the catalog built from the database.
+
+    The pool's connections lack the tipg function that builds it, so this opens
+    a connection of its own.
+    """
+    db_settings = db_settings or DatabaseSettings()
+    async with tipg_connection(db_settings) as conn:
+        collections = await pg_get_collection_index(conn, settings=db_settings)
+    app.state.collection_catalog = Catalog(
+        collections={collection.id: collection for collection in collections},
+        last_updated=datetime.datetime.now(),
+    )
 
 
 async def load_catalog(app: FastAPI, db_settings: DatabaseSettings | None = None):
@@ -51,14 +69,15 @@ async def load_catalog(app: FastAPI, db_settings: DatabaseSettings | None = None
         )
     except Exception as e:
         logger.warning(f"Saved catalog not used, building from the database: {e}")
-        await register_collection_catalog(app, db_settings=db_settings)
+        await build_catalog(app, db_settings=db_settings)
 
 
 async def save_catalog(app: FastAPI, db_settings: DatabaseSettings | None = None):
     """Build the catalog from the database and replace the saved copy with it."""
-    await register_collection_catalog(app, db_settings=db_settings)
-    collections = app.state.collection_catalog["collections"]
-    saved = gzip.compress(collections_adapter.dump_json(collections, by_alias=True))
-    async with app.state.pool.acquire() as conn:
+    async with app.state.pool.acquire() as conn, conn.transaction():
+        await conn.execute(LOCK_SQL)
+        await build_catalog(app, db_settings=db_settings)
+        collections = app.state.collection_catalog["collections"]
+        saved = gzip.compress(collections_adapter.dump_json(collections, by_alias=True))
         await conn.execute(CREATE_SQL)
         app.state.catalog_stamp = await conn.fetchval(SAVE_SQL, saved)

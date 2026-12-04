@@ -23,7 +23,7 @@ os.environ.setdefault("VEDA_FEATURES_STORED_CATALOG", "true")
 
 def run_sql(sql: str):
     """Run SQL on a connection of its own."""
-    from src.app import postgres_settings
+    from src.database import postgres_settings
 
     async def run():
         conn = await asyncpg.connect(str(postgres_settings.database_url))
