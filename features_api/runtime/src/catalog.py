@@ -43,7 +43,7 @@ async def build_catalog(app: FastAPI, db_settings: DatabaseSettings | None = Non
     a connection of its own.
     """
     db_settings = db_settings or DatabaseSettings()
-    async with tipg_connection() as conn:
+    async with tipg_connection(db_settings) as conn:
         collections = await pg_get_collection_index(conn, settings=db_settings)
     app.state.collection_catalog = Catalog(
         collections={collection.id: collection for collection in collections},

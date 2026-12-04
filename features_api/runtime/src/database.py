@@ -12,6 +12,7 @@ import orjson
 from fastapi import FastAPI
 from src.config import FeaturesAPISettings
 from tipg.database import connection_factory
+from tipg.settings import DatabaseSettings
 
 postgres_settings = FeaturesAPISettings().load_postgres_settings()
 
@@ -42,11 +43,13 @@ async def connect_to_db(app: FastAPI):
 
 
 @asynccontextmanager
-async def tipg_connection():
+async def tipg_connection(db_settings: DatabaseSettings):
     """Open a connection of its own with tipg's setup, to build the catalog on."""
     conn = await asyncpg.connect(str(postgres_settings.database_url))
     try:
-        await connection_factory(schemas=["public"], tipg_schema="pg_temp")(conn)
+        await connection_factory(
+            schemas=db_settings.schemas, tipg_schema=db_settings.tipg_schema
+        )(conn)
         yield conn
     finally:
         await conn.close()
