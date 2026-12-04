@@ -2,7 +2,8 @@
 
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
+from src import catalog
 from src.config import FeaturesAPISettings as APISettings
 from src.monitoring import ObservabilityMiddleware
 from starlette.middleware.cors import CORSMiddleware
@@ -19,6 +20,13 @@ settings = APISettings()
 postgres_settings = settings.load_postgres_settings()
 db_settings = DatabaseSettings(datetime_extent=False, spatial_extent=False)
 
+# The stored catalog is opt-in. Without it the catalog is built from the database.
+load_catalog, save_catalog = (
+    (catalog.load_catalog, catalog.save_catalog)
+    if settings.stored_catalog
+    else (register_collection_catalog, register_collection_catalog)
+)
+
 
 async def startup(app: FastAPI):
     """Run startup tasks - connect to DB and register collection catalog."""
@@ -27,7 +35,7 @@ async def startup(app: FastAPI):
         schemas=["public"],
         settings=postgres_settings,
     )
-    await register_collection_catalog(
+    await load_catalog(
         app,
         db_settings=db_settings,
     )
@@ -67,7 +75,7 @@ app.add_middleware(CacheControlMiddleware, cachecontrol=settings.cachecontrol)
 app.add_middleware(CompressionMiddleware)
 app.add_middleware(
     CatalogUpdateMiddleware,
-    func=register_collection_catalog,
+    func=load_catalog,
     ttl=settings.catalog_ttl,
     db_settings=db_settings,
 )
@@ -89,9 +97,11 @@ def ping():
 
 
 @app.get("/refresh")
-async def refresh(request: Request):
-    """Refresh catalog."""
-    await register_collection_catalog(
+async def refresh(request: Request, response: Response):
+    """Rebuild the catalog from the database and save it."""
+    # A cached answer would mean nothing was rebuilt.
+    response.headers["Cache-Control"] = "no-store"
+    await save_catalog(
         request.app,
         db_settings=db_settings,
     )

@@ -9,7 +9,8 @@ from pydantic_settings import BaseSettings
 class FeatureLambdaSettings(BaseSettings):
     """settings that get loaded and bound to the Lambda service in /app.py"""
 
-    env: dict = {}
+    # VEDA_FEATURES_ENV: a JSON object of extra environment variables for the Lambda
+    features_env: dict = {}
 
     features_memory: int = 8192  # Mb
 

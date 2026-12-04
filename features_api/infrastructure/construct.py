@@ -57,7 +57,7 @@ class FeaturesAPILambdaConstruct(Construct):
             memory_size=features_lambda_settings.features_memory,
             timeout=Duration.seconds(features_lambda_settings.features_timeout),
             log_retention=aws_logs.RetentionDays.ONE_WEEK,
-            environment=features_lambda_settings.env or {},
+            environment=features_lambda_settings.features_env,
             tracing=aws_lambda.Tracing.ACTIVE,
         )
 
