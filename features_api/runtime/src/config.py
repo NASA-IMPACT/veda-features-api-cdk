@@ -49,6 +49,10 @@ class FeaturesAPISettings(BaseSettings):
     # Load the catalog from the copy /refresh stores, not by inspecting tables
     stored_catalog: bool = False
 
+    # comma-separated ids of collections whose tile and item-list requests
+    # must carry a `datetime` filter
+    datetime_required_collections: str = ""
+
     postgis_secret_arn: str | None = None
 
     def load_postgres_settings(self):
