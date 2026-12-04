@@ -3,6 +3,7 @@
 import base64
 import json
 from functools import lru_cache
+from typing import List, Optional
 
 import boto3
 from pydantic_settings import BaseSettings
@@ -50,6 +51,13 @@ class FeaturesAPISettings(BaseSettings):
     stored_catalog: bool = False
 
     postgis_secret_arn: str | None = None
+
+    @property
+    def cors_origin_list(self) -> List[str]:
+        """Allowed CORS origins, from the comma-separated `cors_origins`."""
+        return [
+            origin.strip() for origin in self.cors_origins.split(",") if origin.strip()
+        ]
 
     def load_postgres_settings(self):
         """Load Settings from Secret"""
