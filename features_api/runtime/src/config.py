@@ -46,6 +46,8 @@ class FeaturesAPISettings(BaseSettings):
     stage: str = ""
 
     catalog_ttl: int = 300  # seconds
+    # Load the catalog from the copy /refresh stores, not by inspecting tables
+    stored_catalog: bool = False
 
     # comma-separated ids of collections whose tile and item-list requests
     # must carry a `datetime` filter
