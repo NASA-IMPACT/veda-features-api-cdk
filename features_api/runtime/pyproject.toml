@@ -19,6 +19,8 @@ dependencies = [
   "urllib3>=2.8.0",
   "certifi>=2026.10.23",
   "anyio>=4.15.1",
+  # 1.46.0 breaks every request: fastapi's telemetry calls get_logger() with arguments it rejects
+  "opentelemetry-api<1.46",
 ]
 
 [project.optional-dependencies]
