@@ -72,7 +72,7 @@ class FeaturesDBSettings(BaseSettings):
             "Percent of the instance's max_connections the RDS proxy may open; "
             "excess clients queue at the proxy. Keep it small: max_connections "
             "scales with instance memory, but the real limit is a few concurrent "
-            "queries per vCPU."
+            "queries per vCPU. "
             "https://docs.aws.amazon.com/cdk/api/v2/python/aws_cdk.aws_rds/DatabaseProxyOptions.html"
         ),
         ge=1,
