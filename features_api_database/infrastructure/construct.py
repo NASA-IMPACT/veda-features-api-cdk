@@ -129,7 +129,7 @@ class FeaturesRdsConstruct(Construct):
 
         stack_name = Stack.of(self).stack_name
 
-        # Custom parameter group
+        # RDS Engine
         engine = aws_rds.DatabaseInstanceEngine.postgres(
             version=aws_rds.PostgresEngineVersion.of(
                 features_db_settings.rds_engine_full_version,
@@ -143,21 +143,21 @@ class FeaturesRdsConstruct(Construct):
             aws_ec2.InstanceSize[features_db_settings.rds_instance_size],
         )
 
-        # version=aws_rds.PostgresEngineVersion.postgres_major_version(
-        #   features_db_settings.rds_engine_version
-        # )
+        # Custom parameter group. Unset values are omitted so RDS keeps its
+        # engine defaults. Static parameters, like max_connections, only take
+        # effect after the instance reboots.
+        db_parameters = {
+            "max_connections": features_db_settings.max_connections,
+            "max_locks_per_transaction": features_db_settings.max_locks_per_transaction,
+            "work_mem": features_db_settings.work_mem,
+            "temp_buffers": features_db_settings.temp_buffers,
+            "random_page_cost": features_db_settings.random_page_cost,
+        }
         parameter_group = aws_rds.ParameterGroup(
             self,
             "parameter-group",
             engine=engine,
-            parameters={
-                "max_locks_per_transaction": (
-                    features_db_settings.max_locks_per_transaction
-                ),
-                "work_mem": features_db_settings.work_mem,
-                "temp_buffers": features_db_settings.temp_buffers,
-                "random_page_cost": features_db_settings.random_page_cost,
-            },
+            parameters={k: v for k, v in db_parameters.items() if v is not None},
         )
 
         # Configure accessibility
@@ -257,6 +257,8 @@ class FeaturesRdsConstruct(Construct):
                 role=proxy_role,
                 require_tls=False,
                 debug_logging=False,
+                max_connections_percent=features_db_settings.proxy_max_connections_percent,
+                max_idle_connections_percent=features_db_settings.proxy_max_idle_connections_percent,
             )
 
             ## allow connections to the proxy from the same security group as DB
