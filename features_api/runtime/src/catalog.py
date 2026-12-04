@@ -42,6 +42,7 @@ async def build_catalog(app: FastAPI, db_settings: DatabaseSettings | None = Non
     The pool's connections lack the tipg function that builds it, so this opens
     a connection of its own.
     """
+    db_settings = db_settings or DatabaseSettings()
     async with tipg_connection() as conn:
         collections = await pg_get_collection_index(conn, settings=db_settings)
     app.state.collection_catalog = Catalog(
