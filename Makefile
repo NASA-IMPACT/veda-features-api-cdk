@@ -1,4 +1,6 @@
-.PHONY: install-dev install lint diff deploy destroy
+.PHONY: install-dev install install-node lint diff deploy destroy
+
+CDK := uv run node_modules/.bin/cdk
 
 install-dev:
 	uv sync --all-groups --locked
@@ -6,16 +8,19 @@ install-dev:
 install:
 	uv sync --no-dev --locked
 
+install-node: package-lock.json
+	npm ci
+
 lint:
 	uv run pre-commit run --all-files
 
 STACKS = --all
 
-diff:
-	uv run npx aws-cdk@2.1134 diff $(STACKS) -v
+diff: install-node
+	$(CDK) diff $(STACKS) -v
 
-deploy:
-	uv run npx aws-cdk@2.1134 deploy $(STACKS) $(ARGS)
+deploy: install-node
+	$(CDK) deploy $(STACKS) $(ARGS)
 
-destroy:
-	uv run npx aws-cdk@2.1134 destroy $(STACKS)
+destroy: install-node
+	$(CDK) destroy $(STACKS)
