@@ -166,3 +166,6 @@ cdk.out/
 cdk.context.json
 .ruff_cache/
 .DS_Store
+
+# Node.js
+node_modules/
