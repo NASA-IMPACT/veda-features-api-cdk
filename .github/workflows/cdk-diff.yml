@@ -1,0 +1,47 @@
+name: CDK Diff
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  diff:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: dev
+    concurrency:
+      group: cdk-diff-dev
+      cancel-in-progress: false
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Checkout trusted workflow ref
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.DEPLOYMENT_ROLE_ARN }}
+          role-session-name: "veda-features-api-github-cdk-diff-${{ github.run_id }}"
+          aws-region: us-west-2
+
+      - name: Install python dependencies
+        run: make install-dev
+
+      - name: Get environment configuration
+        env:
+          AWS_DEFAULT_REGION: us-west-2
+        run: python ./scripts/get-env.py ${{ vars.ENV_AWS_SECRET_NAME }}
+
+      - name: Run CDK diff
+        run: make diff

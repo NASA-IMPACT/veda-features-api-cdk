@@ -4,7 +4,7 @@ Building the catalog inspects every table in the database. The saved copy is one
 gzipped row, so a starting Lambda reads it with one small query instead.
 """
 
-import datetime
+import datetime as dt
 import gzip
 
 from fastapi import FastAPI
@@ -47,7 +47,7 @@ async def build_catalog(app: FastAPI, db_settings: DatabaseSettings | None = Non
         collections = await pg_get_collection_index(conn, settings=db_settings)
     app.state.collection_catalog = Catalog(
         collections={collection.id: collection for collection in collections},
-        last_updated=datetime.datetime.now(),
+        last_updated=dt.datetime.now(),
     )
 
 
@@ -57,7 +57,7 @@ async def load_catalog(app: FastAPI, db_settings: DatabaseSettings | None = None
         stamp = getattr(app.state, "catalog_stamp", None)
         async with app.state.pool.acquire() as conn:
             if stamp and stamp == await conn.fetchval(STAMP_SQL):
-                app.state.collection_catalog["last_updated"] = datetime.datetime.now()
+                app.state.collection_catalog["last_updated"] = dt.datetime.now()
                 return
             row = await conn.fetchrow(LOAD_SQL)
         if row is None:
@@ -65,7 +65,7 @@ async def load_catalog(app: FastAPI, db_settings: DatabaseSettings | None = None
         app.state.catalog_stamp, saved = row
         app.state.collection_catalog = Catalog(
             collections=collections_adapter.validate_json(gzip.decompress(saved)),
-            last_updated=datetime.datetime.now(),
+            last_updated=dt.datetime.now(),
         )
     except Exception as e:
         logger.warning(f"Saved catalog not used, building from the database: {e}")
