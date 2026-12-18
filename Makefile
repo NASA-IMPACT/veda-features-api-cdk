@@ -1,4 +1,4 @@
-.PHONY: install-dev install install-node lint diff deploy destroy
+.PHONY: install-dev install install-node lint synth diff deploy destroy
 
 CDK := uv run node_modules/.bin/cdk
 
@@ -15,6 +15,9 @@ lint:
 	uv run pre-commit run --all-files
 
 STACKS = --all
+
+synth: install-node
+	$(CDK) synth -v
 
 diff: install-node
 	$(CDK) diff $(STACKS) -v
